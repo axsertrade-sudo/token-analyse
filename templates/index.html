@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Token Risk</title>
+  <style>
+    :root {
+      --bg: #030c03;
+      --bg-soft: #071307;
+      --panel: rgba(3, 12, 3, 0.92);
+      --text: #00ff41;
+      --muted: #3da75c;
+      --border: rgba(0, 255, 65, 0.18);
+      --critical: #ff4d4d;
+      --high: #ff9f1c;
+      --medium: #ffe066;
+      --low: #00ff41;
+      --accent: #7dffb3;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at top, rgba(0, 255, 65, 0.08), transparent 28%),
+        linear-gradient(180deg, #020702 0%, #030c03 100%);
+      color: var(--text);
+      font-family: "Consolas", "Courier New", monospace;
+      padding: 24px 16px 40px;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(255, 255, 255, 0) 0,
+        rgba(255, 255, 255, 0) 3px,
+        rgba(0, 255, 65, 0.04) 4px
+      );
+      opacity: 0.25;
+    }
+
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    .ascii {
+      margin: 0 0 12px;
+      white-space: pre;
+      font-size: clamp(8px, 1.3vw, 14px);
+      line-height: 1.05;
+      text-shadow: 0 0 10px rgba(0, 255, 65, 0.45);
+    }
+
+    .tagline {
+      margin-bottom: 20px;
+      color: var(--muted);
+      letter-spacing: 0.22em;
+      font-size: 12px;
+    }
+
+    .cursor {
+      display: inline-block;
+      animation: blink 1s steps(2, start) infinite;
+    }
+
+    @keyframes blink {
+      to { visibility: hidden; }
+    }
+
+    .panel {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      box-shadow: inset 0 0 22px rgba(0, 255, 65, 0.05);
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+
+    .panel-title {
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.25em;
+      margin-bottom: 12px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 180px 1fr 160px;
+      gap: 10px;
+    }
+
+    .select, .input, .button {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      color: var(--text);
+      font: inherit;
+      padding: 12px 14px;
+    }
+
+    .button {
+      cursor: pointer;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    .button:hover {
+      background: rgba(0, 255, 65, 0.09);
+    }
+
+    .button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .terminal {
+      min-height: 240px;
+      max-height: 420px;
+      overflow: auto;
+      background: #020702;
+      border: 1px solid var(--border);
+      padding: 16px;
+    }
+
+    .log-line {
+      margin: 0 0 8px;
+      font-size: 13px;
+      color: var(--accent);
+      word-break: break-word;
+    }
+
+    .log-line .ts {
+      color: var(--muted);
+      margin-right: 8px;
+    }
+
+    .progress {
+      margin-top: 14px;
+    }
+
+    .progress-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .progress-bar {
+      height: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0;
+      background: var(--text);
+      box-shadow: 0 0 12px rgba(0, 255, 65, 0.55);
+      transition: width 0.3s ease;
+    }
+
+    .results {
+      display: grid;
+      gap: 18px;
+      margin-top: 18px;
+    }
+
+    .hero {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .score {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: 2px solid currentColor;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      font-weight: bold;
+    }
+
+    .badge {
+      font-size: 30px;
+      letter-spacing: 0.12em;
+      font-weight: bold;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+    }
+
+    .stat {
+      border: 1px solid var(--border);
+      background: rgba(7, 19, 7, 0.9);
+      padding: 12px;
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      color: var(--accent);
+      font-size: 14px;
+      word-break: break-word;
+    }
+
+    .section-title {
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.25em;
+      margin-bottom: 10px;
+    }
+
+    .flag {
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(0, 255, 65, 0.08);
+      font-size: 13px;
+    }
+
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .table th,
+    .table td {
+      border-bottom: 1px solid rgba(0, 255, 65, 0.08);
+      padding: 8px 6px;
+      text-align: left;
+      vertical-align: top;
+      word-break: break-word;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+    }
+
+    .card {
+      border: 1px solid var(--border);
+      background: rgba(7, 19, 7, 0.9);
+      padding: 12px;
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    @media (max-width: 760px) {
+      .form-row {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <pre class="ascii"> _______  _______  _        _______  _        _______  _______  _______
+(  ____ \(  ___  )( (    /|(  ____ \( \      (  ____ \(  ___  )(  ____ )
+| (    \/| (   ) ||  \  ( || (    \/| (      | (    \/| (   ) || (    )|
+| |      | |   | ||   \ | || (__    | |      | (__    | (___) || (____)|
+| |      | |   | || (\ \) ||  __)   | |      |  __)   |  ___  ||     __)
+| |      | |   | || | \   || (      | |      | (      | (   ) || (\ (
+| (____/\| (___) || )  \  || )      | (____/\| (____/\| )   ( || ) \ \__
+(_______/(_______)|/    )_)|/       (_______/(_______/|/     \||/   \__/</pre>
+    <div class="tagline">ON-CHAIN TOKEN RISK INTELLIGENCE <span class="cursor">_</span></div>
+
+    <div class="panel">
+      <div class="panel-title">INPUT</div>
+      <div class="form-row">
+        <select id="chain" class="select">
+          <option value="base">Base</option>
+          <option value="solana">Solana</option>
+        </select>
+        <input id="contract" class="input" placeholder="Contract or mint address">
+        <button id="analyze" class="button">[ Analyze ]</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">LIVE LOG</div>
+      <div id="terminal" class="terminal">
+        <div class="log-line"><span class="ts">[ready]</span>Awaiting token address.</div>
+      </div>
+      <div class="progress">
+        <div id="progress-label" class="progress-label">PROGRESS 0%</div>
+        <div class="progress-bar">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="results" class="results"></div>
+  </div>
+
+  <script>
+    let pollTimer = null;
+    let seenLogs = 0;
+
+    function escapeHtml(value) {
+      return String(value ?? "N/A")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function appendLog(message) {
+      const terminal = document.getElementById("terminal");
+      const line = document.createElement("div");
+      line.className = "log-line";
+      const now = new Date().toLocaleTimeString("en-GB");
+      line.innerHTML = `<span class="ts">[${now}]</span>${escapeHtml(message)}`;
+      terminal.appendChild(line);
+      terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    function setProgress(value) {
+      const percent = Number(value || 0);
+      document.getElementById("progress-label").textContent = `PROGRESS ${percent}%`;
+      document.getElementById("progress-fill").style.width = `${percent}%`;
+    }
+
+    function riskColor(level) {
+      return {
+        CRITICAL: "var(--critical)",
+        HIGH: "var(--high)",
+        MEDIUM: "var(--medium)",
+        LOW: "var(--low)",
+        OK: "var(--low)"
+      }[level] || "var(--accent)";
+    }
+
+    function renderStats(result) {
+      const age = result.token_age_days == null
+        ? "N/A"
+        : (result.token_age_days < 1
+          ? `${(result.token_age_days * 24).toFixed(1)}h`
+          : `${Number(result.token_age_days).toFixed(1)}d`);
+
+      const tokenLabel = result.name && result.symbol
+        ? `${result.name} (${result.symbol})`
+        : (result.name || result.symbol || "Unknown");
+
+      const stats = [
+        ["Chain", (result.chain || "").toUpperCase()],
+        ["Token", tokenLabel],
+        ["Age", age],
+        ["Buyers", result.unique_buyers],
+        ["Sellers", result.unique_sellers],
+        ["Top Holder %", result.top_holder_pct != null ? `${result.top_holder_pct}%` : "N/A"],
+        ["Clusters", result.cluster_count],
+        ["Suspicious Wallets", result.suspicious_wallet_count],
+      ];
+
+      return stats.map(([label, value]) => `
+        <div class="stat">
+          <div class="stat-label">${escapeHtml(label)}</div>
+          <div class="stat-value">${escapeHtml(value)}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderFlags(flags) {
+      return (flags || []).map(flag => `
+        <div class="flag" style="color:${riskColor(flag.level)}">
+          [${escapeHtml(flag.level)}] ${escapeHtml(flag.msg)}
+        </div>
+      `).join("");
+    }
+
+    function renderSuspicious(wallets) {
+      if (!wallets || !wallets.length) {
+        return '<div class="muted">No suspicious wallets detected in the sampled window.</div>';
+      }
+      return `
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Wallet</th>
+              <th>Dump %</th>
+              <th>Tx</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${wallets.map(wallet => `
+              <tr>
+                <td>${escapeHtml(wallet.address)}</td>
+                <td>${escapeHtml(wallet.dump_pct)}%</td>
+                <td>${escapeHtml(wallet.tx)}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function renderSocial(result) {
+      const github = result.github || {};
+      const twitter = result.twitter || {};
+      const githubHtml = github.found
+        ? `
+          <div>Repo: ${escapeHtml(github.repo_name)}</div>
+          <div>Stars: ${escapeHtml(github.stars)}</div>
+          <div>Last commit: ${escapeHtml(github.days_since_commit)} days</div>
+          <div>Contributors: ${escapeHtml(github.contributors)}</div>
+          <div>Commits/year: ${escapeHtml(github.commits_last_year)}</div>
+        `
+        : `<div class="muted">${escapeHtml(github.note || "No repository found")}</div>`;
+
+      const twitterHtml = twitter.found
+        ? `
+          <div>Query: ${escapeHtml(twitter.query)}</div>
+          <div>Tweets: ${escapeHtml(twitter.tweet_count)}</div>
+          <div>Accounts: ${escapeHtml(twitter.unique_accounts)}</div>
+          <div style="margin-top:10px">${(twitter.tweets || []).map(tweet => `<div class="flag">${escapeHtml(tweet)}</div>`).join("")}</div>
+        `
+        : `<div class="muted">No Nitter results found.</div>`;
+
+      return `
+        <div class="cards">
+          <div class="card">
+            <div class="section-title">GITHUB</div>
+            ${githubHtml}
+          </div>
+          <div class="card">
+            <div class="section-title">TWITTER / NITTER</div>
+            ${twitterHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderResult(result) {
+      const color = result.risk_color || "var(--low)";
+      const html = `
+        <div class="panel">
+          <div class="hero" style="color:${color}">
+            <div class="score">${escapeHtml(result.risk_score)}</div>
+            <div class="badge">${escapeHtml(result.risk_level)} RISK</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="section-title">FLAGS</div>
+          ${renderFlags(result.risk_flags)}
+        </div>
+
+        <div class="panel">
+          <div class="section-title">METRICS</div>
+          <div class="grid">${renderStats(result)}</div>
+        </div>
+
+        <div class="panel">
+          <div class="section-title">SUSPICIOUS WALLETS</div>
+          ${renderSuspicious(result.suspicious_wallets)}
+        </div>
+
+        <div class="panel">
+          <div class="section-title">SOCIAL SIGNALS</div>
+          ${renderSocial(result)}
+        </div>
+      `;
+      document.getElementById("results").innerHTML = html;
+    }
+
+    async function analyze() {
+      const contract = document.getElementById("contract").value.trim();
+      const chain = document.getElementById("chain").value;
+      const button = document.getElementById("analyze");
+
+      if (!contract) {
+        appendLog("Enter a contract or mint address first.");
+        return;
+      }
+
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+
+      seenLogs = 0;
+      document.getElementById("terminal").innerHTML = "";
+      document.getElementById("results").innerHTML = "";
+      setProgress(0);
+      button.disabled = true;
+      appendLog(`Submitting ${chain.toUpperCase()} token for analysis`);
+
+      let response;
+      try {
+        response = await fetch("/analyze", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({ contract, chain })
+        });
+      } catch (error) {
+        appendLog(`Network error: ${error.message}`);
+        button.disabled = false;
+        return;
+      }
+
+      const payload = await response.json();
+      if (!response.ok) {
+        appendLog(`Request failed: ${payload.error || "unknown error"}`);
+        button.disabled = false;
+        return;
+      }
+
+      const jobId = payload.job_id;
+      pollTimer = setInterval(async () => {
+        try {
+          const statusResponse = await fetch(`/status/${jobId}`);
+          const statusPayload = await statusResponse.json();
+          if (!statusResponse.ok) {
+            appendLog(statusPayload.error || "Status fetch failed");
+            clearInterval(pollTimer);
+            pollTimer = null;
+            button.disabled = false;
+            return;
+          }
+
+          const logs = statusPayload.log || [];
+          for (let i = seenLogs; i < logs.length; i += 1) {
+            appendLog(logs[i].msg);
+          }
+          seenLogs = logs.length;
+          setProgress(statusPayload.progress || 0);
+
+          if (statusPayload.status === "complete" && statusPayload.result) {
+            clearInterval(pollTimer);
+            pollTimer = null;
+            button.disabled = false;
+            renderResult(statusPayload.result);
+          } else if (statusPayload.status === "error") {
+            clearInterval(pollTimer);
+            pollTimer = null;
+            button.disabled = false;
+            appendLog(`Analysis failed: ${statusPayload.error || "unknown error"}`);
+          }
+        } catch (error) {
+          appendLog(`Polling error: ${error.message}`);
+        }
+      }, 2000);
+    }
+
+    document.getElementById("analyze").addEventListener("click", analyze);
+    document.getElementById("contract").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        analyze();
+      }
+    });
+  </script>
+</body>
+</html>

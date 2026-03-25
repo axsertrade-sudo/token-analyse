@@ -1,0 +1,15 @@
+[Unit]
+Description=Token Risk Analyzer Gunicorn service
+After=network.target
+
+[Service]
+User=root
+Group=root
+WorkingDirectory=/opt/tokenanalyze
+Environment="PATH=/opt/tokenanalyze/venv/bin"
+ExecStart=/opt/tokenanalyze/venv/bin/gunicorn --workers 2 --threads 4 --timeout 120 --bind 127.0.0.1:5000 app:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
