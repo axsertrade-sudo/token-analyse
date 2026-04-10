@@ -185,6 +185,55 @@
     .stat-positive { color: var(--green); }
     .stat-negative { color: var(--red); }
 
+    .quality-grid {
+      display: grid; grid-template-columns: 1.1fr 1fr;
+      gap: 16px; margin-bottom: 20px;
+    }
+    @media (max-width: 768px) {
+      .quality-grid { grid-template-columns: 1fr; }
+    }
+    .quality-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 18px;
+    }
+    .quality-title {
+      font-size: 0.78rem; font-weight: 600; letter-spacing: 1px;
+      margin-bottom: 12px; text-transform: uppercase;
+    }
+    .quality-summary {
+      display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .quality-badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.7rem; font-weight: 700; letter-spacing: 1px;
+      border: 1px solid currentColor;
+    }
+    .quality-conf {
+      font-size: 0.74rem; color: var(--muted);
+    }
+    .quality-warning {
+      font-size: 0.72rem; line-height: 1.4; margin-bottom: 6px;
+      color: var(--orange); display: flex; gap: 8px; align-items: flex-start;
+    }
+    .quality-warning:last-child { margin-bottom: 0; }
+    .source-list {
+      display: grid; gap: 8px;
+    }
+    .source-row {
+      display: grid; grid-template-columns: 120px 88px 1fr;
+      gap: 10px; align-items: baseline; font-size: 0.72rem;
+    }
+    @media (max-width: 640px) {
+      .source-row { grid-template-columns: 1fr; }
+    }
+    .source-name { font-weight: 600; }
+    .source-status {
+      text-transform: uppercase; letter-spacing: 1px; font-size: 0.62rem;
+      color: var(--muted);
+    }
+    .source-detail { color: var(--muted); }
+
     /* Category cards grid */
     .categories-grid {
       display: grid; grid-template-columns: repeat(3, 1fr);
@@ -380,6 +429,9 @@
     <!-- Summary -->
     <div class="summary-header" id="summaryHeader"></div>
 
+    <!-- Analysis quality -->
+    <div class="quality-grid" id="qualitySection"></div>
+
     <!-- Category cards -->
     <div class="categories-grid" id="categoriesGrid"></div>
 
@@ -537,6 +589,7 @@ function showToast(msg, type = 'error') {
 function renderResults(r) {
   document.getElementById('resultsSection').style.display = 'block';
   renderSummary(r);
+  renderQuality(r);
   renderCategories(r.risk);
   renderFlags(r.risk);
   renderDetailPanels(r);
@@ -554,7 +607,7 @@ function renderSummary(r) {
   const offset = 301.59 * (1 - score / 100);
 
   let priceHtml = '';
-  if (market.price_usd) {
+  if (market._pair_found && market.price_usd) {
     const p = market.price_usd;
     const pStr = p < 0.01 ? p.toFixed(8) : p.toFixed(2);
     const ch = market.price_change_24h_pct || 0;
@@ -568,6 +621,12 @@ function renderSummary(r) {
         <span class="stat-label">Vol 24h</span><span class="stat-value">${fmtUsd(market.volume_24h_usd)}</span>
         <span class="stat-label">Liquidity</span><span class="stat-value">${fmtUsd(market.liquidity_usd)}</span>
         <span class="stat-label">DEX</span><span class="stat-value">${market.dex_name || '—'}</span>
+      </div>`;
+  } else if (market._pair_found === false) {
+    priceHtml = `
+      <div class="market-stats">
+        <span class="stat-label">Market</span><span class="stat-value" style="color:var(--orange)">No active pair</span>
+        <span class="stat-label">Selected chain</span><span class="stat-value">${token.chain === 'solana' ? 'Solana' : 'Base'}</span>
       </div>`;
   }
 
@@ -591,6 +650,49 @@ function renderSummary(r) {
       <div class="token-address" onclick="copyAddr('${token.address}')" title="Click to copy">${shortAddr(token.address)}</div>
     </div>
     ${priceHtml}`;
+}
+
+function renderQuality(r) {
+  const quality = r.analysis_quality || 'LOW';
+  const confidence = Math.round((r.analysis_confidence || 0) * 100);
+  const warnings = r.analysis_warnings || [];
+  const sourceStatus = r.source_status || {};
+  const badgeColor = quality === 'HIGH' ? 'var(--green)' : quality === 'MEDIUM' ? 'var(--yellow)' : 'var(--orange)';
+
+  const warningHtml = warnings.length
+    ? warnings.slice(0, 5).map(w => `<div class="quality-warning"><span style="color:var(--orange)">&#9888;</span><span>${esc(w)}</span></div>`).join('')
+    : `<div class="quality-warning"><span style="color:var(--green)">&#10003;</span><span>No degraded sources detected</span></div>`;
+
+  const sourceHtml = Object.entries(sourceStatus).map(([key, meta]) => {
+    const status = (meta && meta.status) || 'unknown';
+    const detail = (meta && meta.detail) || '—';
+    const color = status === 'ok'
+      ? 'var(--green)'
+      : status === 'partial' || status === 'heuristic'
+      ? 'var(--yellow)'
+      : status === 'not_found' || status === 'ambiguous'
+      ? 'var(--orange)'
+      : 'var(--red)';
+    return `<div class="source-row">
+      <div class="source-name">${esc(humanSourceName(key))}</div>
+      <div class="source-status" style="color:${color}">${esc(status)}</div>
+      <div class="source-detail">${esc(detail)}</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('qualitySection').innerHTML = `
+    <div class="quality-card">
+      <div class="quality-title">Analysis Quality</div>
+      <div class="quality-summary">
+        <span class="quality-badge" style="color:${badgeColor}">${quality}</span>
+        <span class="quality-conf">Confidence ${confidence}%</span>
+      </div>
+      ${warningHtml}
+    </div>
+    <div class="quality-card">
+      <div class="quality-title">Source Status</div>
+      <div class="source-list">${sourceHtml || '<div class="source-detail">No source metadata</div>'}</div>
+    </div>`;
 }
 
 function renderCategories(risk) {
@@ -688,7 +790,7 @@ function renderDetailPanels(r) {
   }
 
   // Market data
-  if (r.market) {
+  if (r.market && r.market._pair_found) {
     const m = r.market;
     let mRows = Object.entries(m).filter(([k]) => !k.startsWith('_') && !k.startsWith('is_')).map(([k, v]) => {
       let val = typeof v === 'number' ? (v > 1000 ? fmtNum(v) : v.toString()) : (v || '—');
@@ -749,6 +851,20 @@ function fmtNum(v) {
   if (v >= 1e6) return (v/1e6).toFixed(2) + 'M';
   if (v >= 1e3) return (v/1e3).toFixed(1) + 'K';
   return v.toFixed(2);
+}
+
+function humanSourceName(key) {
+  return {
+    dexscreener: 'DexScreener',
+    goplus: 'GoPlus',
+    base_rpc: 'Base RPC',
+    basescan_source: 'Basescan',
+    basescan_deployer: 'Basescan',
+    rugcheck: 'RugCheck',
+    helius_holders: 'Helius',
+    helius_deployer: 'Helius',
+    github: 'GitHub',
+  }[key] || key;
 }
 
 function esc(s) {

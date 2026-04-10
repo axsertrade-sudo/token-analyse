@@ -22,18 +22,22 @@ def get_market_data(address: str, chain: str) -> dict | None:
         data = resp.json()
     except Exception as e:
         logger.error(f"DexScreener request failed for {address}: {e}")
-        return None
+        return _empty_market_result("error", f"DexScreener request failed: {e}", confidence=0.0)
 
     pairs = data.get("pairs")
     if not pairs:
-        return None
+        return _empty_market_result("not_found", "Token not found on DexScreener", confidence=0.2)
 
     # Filter by chain
     chain_id_map = {"base": "base", "solana": "solana"}
     target_chain = chain_id_map.get(chain.lower(), chain.lower())
     chain_pairs = [p for p in pairs if p.get("chainId", "").lower() == target_chain]
     if not chain_pairs:
-        chain_pairs = pairs
+        return _empty_market_result(
+            "not_found",
+            f"No DexScreener pair found for chain {target_chain}",
+            confidence=0.2,
+        )
 
     # Pick pair with highest liquidity
     def liq_usd(pair):
@@ -75,10 +79,28 @@ def get_market_data(address: str, chain: str) -> dict | None:
     # Social links
     socials = info.get("socials") or []
     websites = info.get("websites") or []
+    social_urls = [
+        item.get("url")
+        for item in socials
+        if isinstance(item, dict) and item.get("url")
+    ]
+    website_urls = [
+        item.get("url")
+        for item in websites
+        if isinstance(item, dict) and item.get("url")
+    ]
     has_website = len(websites) > 0
     has_socials = len(socials) > 0
 
     return {
+        "_pair_found": True,
+        "_source_status": {
+            "dexscreener": {
+                "status": "ok",
+                "detail": f"Pair found on {target_chain}",
+                "confidence": 1.0,
+            }
+        },
         "price_usd": price_usd,
         "price_native": price_native,
         "price_change_24h_pct": _safe_float(price_change.get("h24")),
@@ -100,6 +122,8 @@ def get_market_data(address: str, chain: str) -> dict | None:
         "volume_to_mcap": vol_to_mcap,
         "has_website": has_website,
         "has_socials": has_socials,
+        "website_urls": website_urls,
+        "social_urls": social_urls,
     }
 
 
@@ -108,3 +132,20 @@ def _safe_float(val) -> float:
         return float(val) if val is not None else 0.0
     except (TypeError, ValueError):
         return 0.0
+
+
+def _empty_market_result(status: str, detail: str, *, confidence: float) -> dict:
+    return {
+        "_pair_found": False,
+        "_source_status": {
+            "dexscreener": {
+                "status": status,
+                "detail": detail,
+                "confidence": confidence,
+            }
+        },
+        "website_urls": [],
+        "social_urls": [],
+        "has_website": False,
+        "has_socials": False,
+    }

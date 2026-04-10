@@ -2,7 +2,7 @@
 # deploy.sh — Token Risk Scanner v2.1 deployment script
 # Run on server: bash deploy.sh
 # SAFE: does NOT touch existing nginx server block.
-# Only replaces /var/www/token-scanner/ and restarts the service on port 5000.
+# Only replaces /var/www/token-scanner/ and restarts the service on port 5000 via gunicorn.
 
 set -e
 
@@ -54,10 +54,10 @@ echo "==> Service status:"
 systemctl status "$SERVICE_NAME" --no-pager -l
 
 echo "==> Testing local endpoint..."
-curl -s http://127.0.0.1:5000/ | head -c 200
+curl -s http://127.0.0.1:5000/health
 
 echo ""
-echo "✅ Token Risk Scanner v2.1 deployed!"
+echo "✅ Token Risk Scanner v2.2 deployed!"
 echo "   App files: $APP_DIR"
 echo "   Accessible via: http://204.168.146.44/token-risk/"
 echo "   Logs: journalctl -u $SERVICE_NAME -f"
