@@ -1,15 +1,16 @@
 [Unit]
-Description=Token Risk Analyzer Gunicorn service
+Description=Token Risk Scanner v2.0
 After=network.target
 
 [Service]
 User=root
-Group=root
-WorkingDirectory=/opt/tokenanalyze
-Environment="PATH=/opt/tokenanalyze/venv/bin"
-ExecStart=/opt/tokenanalyze/venv/bin/gunicorn --workers 2 --threads 4 --timeout 120 --bind 127.0.0.1:5000 app:app
+WorkingDirectory=/var/www/token-scanner
+EnvironmentFile=/var/www/token-scanner/.env
+ExecStart=/var/www/token-scanner/venv/bin/python app.py
 Restart=always
 RestartSec=5
+StandardOutput=journal
+StandardError=journal
 
 [Install]
 WantedBy=multi-user.target

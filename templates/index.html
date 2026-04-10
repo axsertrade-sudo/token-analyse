@@ -3,569 +3,766 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Token Risk</title>
+  <title>Token Risk Scanner v2</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    :root {
-      --bg: #030c03;
-      --bg-soft: #071307;
-      --panel: rgba(3, 12, 3, 0.92);
-      --text: #00ff41;
-      --muted: #3da75c;
-      --border: rgba(0, 255, 65, 0.18);
-      --critical: #ff4d4d;
-      --high: #ff9f1c;
-      --medium: #ffe066;
-      --low: #00ff41;
-      --accent: #7dffb3;
-    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-    * { box-sizing: border-box; }
+    :root {
+      --bg: #06090f;
+      --card: #0c1018;
+      --border: #1a1f2e;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --green: #10b981;
+      --yellow: #f59e0b;
+      --orange: #f97316;
+      --red: #ef4444;
+      --crit: #dc2626;
+      --blue: #3b82f6;
+    }
 
     body {
-      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
       min-height: 100vh;
-      background:
-        radial-gradient(circle at top, rgba(0, 255, 65, 0.08), transparent 28%),
-        linear-gradient(180deg, #020702 0%, #030c03 100%);
-      color: var(--text);
-      font-family: "Consolas", "Courier New", monospace;
-      padding: 24px 16px 40px;
+      padding: 0 16px 60px;
     }
 
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      background: repeating-linear-gradient(
-        0deg,
-        rgba(255, 255, 255, 0) 0,
-        rgba(255, 255, 255, 0) 3px,
-        rgba(0, 255, 65, 0.04) 4px
-      );
-      opacity: 0.25;
+    /* Header */
+    header {
+      text-align: center;
+      padding: 36px 0 28px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 28px;
     }
-
-    .wrap {
-      max-width: 1100px;
-      margin: 0 auto;
+    .header-title {
+      display: inline-flex; align-items: center; gap: 10px;
     }
-
-    .ascii {
-      margin: 0 0 12px;
-      white-space: pre;
-      font-size: clamp(8px, 1.3vw, 14px);
-      line-height: 1.05;
-      text-shadow: 0 0 10px rgba(0, 255, 65, 0.45);
+    header h1 {
+      font-size: 1.4rem; font-weight: 700; color: var(--green);
+      letter-spacing: 3px; text-transform: uppercase;
     }
-
-    .tagline {
-      margin-bottom: 20px;
-      color: var(--muted);
-      letter-spacing: 0.22em;
-      font-size: 12px;
-    }
-
-    .cursor {
-      display: inline-block;
-      animation: blink 1s steps(2, start) infinite;
-    }
-
-    @keyframes blink {
-      to { visibility: hidden; }
-    }
-
-    .panel {
-      border: 1px solid var(--border);
-      background: var(--panel);
-      box-shadow: inset 0 0 22px rgba(0, 255, 65, 0.05);
-      padding: 16px;
-      margin-bottom: 18px;
-    }
-
-    .panel-title {
-      color: var(--muted);
-      font-size: 11px;
-      letter-spacing: 0.25em;
-      margin-bottom: 12px;
-    }
-
-    .form-row {
-      display: grid;
-      grid-template-columns: 180px 1fr 160px;
-      gap: 10px;
-    }
-
-    .select, .input, .button {
-      width: 100%;
-      border: 1px solid var(--border);
-      background: var(--bg-soft);
-      color: var(--text);
-      font: inherit;
-      padding: 12px 14px;
-    }
-
-    .button {
-      cursor: pointer;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-    }
-
-    .button:hover {
-      background: rgba(0, 255, 65, 0.09);
-    }
-
-    .button:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
-    .terminal {
-      min-height: 240px;
-      max-height: 420px;
-      overflow: auto;
-      background: #020702;
-      border: 1px solid var(--border);
-      padding: 16px;
-    }
-
-    .log-line {
-      margin: 0 0 8px;
-      font-size: 13px;
-      color: var(--accent);
-      word-break: break-word;
-    }
-
-    .log-line .ts {
-      color: var(--muted);
-      margin-right: 8px;
-    }
-
-    .progress {
-      margin-top: 14px;
-    }
-
-    .progress-label {
-      font-size: 11px;
-      color: var(--muted);
-      margin-bottom: 6px;
-    }
-
-    .progress-bar {
-      height: 6px;
-      border: 1px solid var(--border);
-      background: var(--bg-soft);
-    }
-
-    .progress-fill {
-      height: 100%;
-      width: 0;
-      background: var(--text);
-      box-shadow: 0 0 12px rgba(0, 255, 65, 0.55);
-      transition: width 0.3s ease;
-    }
-
-    .results {
-      display: grid;
-      gap: 18px;
-      margin-top: 18px;
-    }
-
-    .hero {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
-
-    .score {
-      width: 72px;
-      height: 72px;
-      border-radius: 50%;
-      border: 2px solid currentColor;
-      display: grid;
-      place-items: center;
-      font-size: 24px;
-      font-weight: bold;
-    }
-
     .badge {
-      font-size: 30px;
-      letter-spacing: 0.12em;
-      font-weight: bold;
+      font-size: 0.65rem; padding: 2px 8px; border-radius: 4px;
+      background: rgba(16,185,129,0.15); color: var(--green);
+      font-weight: 600; letter-spacing: 1px;
+    }
+    header .subtitle {
+      color: var(--muted); font-size: 0.72rem; margin-top: 6px; letter-spacing: 1px;
     }
 
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 10px;
+    .container { max-width: 1000px; margin: 0 auto; }
+
+    /* Input */
+    .input-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 24px; margin-bottom: 24px;
+    }
+    .input-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
+    #addressInput {
+      flex: 1; min-width: 200px; background: var(--bg);
+      border: 1px solid var(--border); border-radius: 8px;
+      color: var(--text); font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem; padding: 12px 14px; outline: none;
+      transition: border-color 0.2s;
+    }
+    #addressInput:focus { border-color: var(--green); }
+    #addressInput::placeholder { color: var(--muted); }
+
+    .chain-toggle { display: flex; gap: 6px; }
+    .chain-btn {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      color: var(--muted); cursor: pointer; font-family: inherit;
+      font-size: 0.75rem; font-weight: 600; padding: 12px 16px;
+      transition: all 0.2s; letter-spacing: 1px;
+    }
+    .chain-btn.active { background: var(--green); border-color: var(--green); color: #000; }
+    .chain-btn:hover:not(.active) { border-color: var(--muted); color: var(--text); }
+
+    #scanBtn {
+      background: var(--green); color: #000; border: none; border-radius: 8px;
+      font-family: inherit; font-size: 0.85rem; font-weight: 700;
+      padding: 12px 32px; cursor: pointer; letter-spacing: 2px;
+      transition: all 0.2s; text-transform: uppercase;
+    }
+    #scanBtn:hover { background: #0ea572; }
+    #scanBtn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .chain-detect {
+      font-size: 0.7rem; color: var(--muted); margin-top: 8px;
+      min-height: 18px;
+    }
+    .chain-detect span { color: var(--green); font-weight: 600; }
+
+    .examples {
+      display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px;
+    }
+    .example-chip {
+      background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.2);
+      border-radius: 6px; padding: 4px 10px; font-size: 0.68rem; color: var(--blue);
+      cursor: pointer; transition: all 0.2s;
+    }
+    .example-chip:hover { background: rgba(59,130,246,0.2); }
+    .example-chip .label { color: var(--muted); margin-right: 4px; }
+
+    /* Loading */
+    .loading-section { text-align: center; padding: 48px 0; display: none; }
+    .progress-ring { position: relative; width: 100px; height: 100px; margin: 0 auto 20px; }
+    .progress-ring svg { transform: rotate(-90deg); }
+    .progress-ring circle {
+      fill: none; stroke-width: 6; cx: 50; cy: 50; r: 44;
+    }
+    .progress-bg { stroke: var(--border); }
+    .progress-fg {
+      stroke: var(--green); stroke-dasharray: 276.46;
+      stroke-dashoffset: 276.46; stroke-linecap: round;
+      transition: stroke-dashoffset 0.5s ease;
+    }
+    .progress-text {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 1.2rem; font-weight: 700; color: var(--green);
+    }
+    .loading-step { color: var(--muted); font-size: 0.78rem; margin-top: 8px; }
+    .loading-time { color: var(--muted); font-size: 0.7rem; margin-top: 4px; }
+    .pulse-dot {
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      background: var(--green); margin-right: 8px;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100% { opacity: 0.3; } 50% { opacity: 1; } }
+
+    /* Results */
+    .results-section { display: none; }
+
+    /* Summary header */
+    .summary-header {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 24px; margin-bottom: 20px;
+      display: grid; grid-template-columns: auto 1fr auto; gap: 24px;
+      align-items: center;
+    }
+    @media (max-width: 768px) {
+      .summary-header { grid-template-columns: 1fr; text-align: center; }
     }
 
-    .stat {
-      border: 1px solid var(--border);
-      background: rgba(7, 19, 7, 0.9);
-      padding: 12px;
+    .score-gauge {
+      width: 110px; height: 110px; position: relative;
+    }
+    .score-gauge svg { transform: rotate(-90deg); width: 110px; height: 110px; }
+    .score-gauge circle { fill: none; stroke-width: 8; cx: 55; cy: 55; r: 48; }
+    .gauge-bg { stroke: var(--border); }
+    .gauge-fg { stroke-linecap: round; transition: stroke-dashoffset 1s ease; stroke-dasharray: 301.59; }
+    .score-value {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%); text-align: center;
+    }
+    .score-number { font-size: 2rem; font-weight: 700; line-height: 1; }
+    .score-label { font-size: 0.65rem; font-weight: 600; letter-spacing: 2px; margin-top: 2px; }
+
+    .token-info h2 { font-size: 1.2rem; font-weight: 600; margin-bottom: 4px; }
+    .token-info .chain-badge {
+      display: inline-block; font-size: 0.6rem; padding: 2px 8px;
+      border-radius: 4px; font-weight: 600; letter-spacing: 1px;
+      margin-left: 6px;
+    }
+    .chain-badge.solana { background: rgba(148,82,255,0.15); color: #9452ff; }
+    .chain-badge.base { background: rgba(59,130,246,0.15); color: var(--blue); }
+    .token-address {
+      font-size: 0.72rem; color: var(--muted); cursor: pointer;
+      transition: color 0.2s; margin-top: 4px;
+    }
+    .token-address:hover { color: var(--text); }
+
+    .market-stats {
+      display: grid; grid-template-columns: repeat(2, auto); gap: 4px 16px;
+      font-size: 0.75rem; text-align: right;
+    }
+    .market-stats .stat-label { color: var(--muted); }
+    .market-stats .stat-value { font-weight: 600; }
+    .stat-positive { color: var(--green); }
+    .stat-negative { color: var(--red); }
+
+    /* Category cards grid */
+    .categories-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 16px; margin-bottom: 20px;
+    }
+    @media (max-width: 768px) {
+      .categories-grid { grid-template-columns: 1fr; }
     }
 
-    .stat-label {
-      color: var(--muted);
-      font-size: 10px;
-      letter-spacing: 0.18em;
-      margin-bottom: 6px;
+    .cat-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 18px;
     }
-
-    .stat-value {
-      color: var(--accent);
-      font-size: 14px;
-      word-break: break-word;
-    }
-
-    .section-title {
-      color: var(--muted);
-      font-size: 11px;
-      letter-spacing: 0.25em;
+    .cat-header {
+      display: flex; justify-content: space-between; align-items: center;
       margin-bottom: 10px;
     }
-
-    .flag {
-      padding: 8px 0;
-      border-bottom: 1px solid rgba(0, 255, 65, 0.08);
-      font-size: 13px;
+    .cat-name { font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+    .cat-score { font-size: 0.85rem; font-weight: 700; }
+    .cat-bar {
+      height: 3px; background: var(--border); border-radius: 2px;
+      margin-bottom: 14px; overflow: hidden;
+    }
+    .cat-bar-fill {
+      height: 100%; border-radius: 2px;
+      transition: width 0.8s ease;
     }
 
-    .table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12px;
+    .check-item {
+      display: flex; align-items: flex-start; gap: 8px;
+      font-size: 0.72rem; margin-bottom: 6px; line-height: 1.4;
+    }
+    .check-icon { flex-shrink: 0; width: 16px; text-align: center; }
+    .check-name { color: var(--muted); min-width: 0; }
+    .check-detail { margin-left: auto; text-align: right; white-space: nowrap; font-weight: 500; }
+
+    /* Flags */
+    .flags-section {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 16px; margin-bottom: 20px;
+    }
+    @media (max-width: 768px) { .flags-section { grid-template-columns: 1fr; } }
+
+    .flags-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 18px;
+    }
+    .flags-title {
+      font-size: 0.78rem; font-weight: 600; margin-bottom: 12px;
+      letter-spacing: 1px;
+    }
+    .flag-item {
+      font-size: 0.72rem; margin-bottom: 6px; line-height: 1.4;
+      display: flex; align-items: flex-start; gap: 8px;
+    }
+    .flag-icon { flex-shrink: 0; }
+
+    /* Collapsible panels */
+    .detail-panel {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; margin-bottom: 12px; overflow: hidden;
+    }
+    .panel-toggle {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 18px; cursor: pointer; font-size: 0.78rem;
+      font-weight: 600; letter-spacing: 1px; transition: background 0.2s;
+      user-select: none;
+    }
+    .panel-toggle:hover { background: rgba(255,255,255,0.02); }
+    .panel-arrow { transition: transform 0.3s; color: var(--muted); }
+    .panel-toggle.open .panel-arrow { transform: rotate(180deg); }
+    .panel-content {
+      max-height: 0; overflow: hidden;
+      transition: max-height 0.3s ease;
+    }
+    .panel-content.open { max-height: 2000px; }
+    .panel-inner { padding: 0 18px 18px; }
+
+    /* Tables */
+    .data-table {
+      width: 100%; border-collapse: collapse; font-size: 0.72rem;
+    }
+    .data-table th {
+      text-align: left; color: var(--muted); font-weight: 500;
+      padding: 6px 8px; border-bottom: 1px solid var(--border);
+    }
+    .data-table td {
+      padding: 6px 8px; border-bottom: 1px solid rgba(26,31,46,0.5);
+    }
+    .data-table .addr {
+      cursor: pointer; color: var(--blue); transition: color 0.2s;
+    }
+    .data-table .addr:hover { color: var(--text); }
+
+    /* Raw JSON */
+    .raw-json {
+      background: var(--bg); border-radius: 6px; padding: 14px;
+      font-size: 0.68rem; max-height: 400px; overflow: auto;
+      white-space: pre-wrap; word-break: break-all; color: var(--muted);
     }
 
-    .table th,
-    .table td {
-      border-bottom: 1px solid rgba(0, 255, 65, 0.08);
-      padding: 8px 6px;
-      text-align: left;
-      vertical-align: top;
-      word-break: break-word;
+    /* Toast */
+    .toast {
+      position: fixed; top: 20px; right: 20px; z-index: 1000;
+      background: var(--card); border: 1px solid var(--red);
+      border-radius: 8px; padding: 12px 20px; font-size: 0.78rem;
+      color: var(--red); transform: translateX(120%);
+      transition: transform 0.3s ease; max-width: 400px;
     }
+    .toast.show { transform: translateX(0); }
+    .toast.success { border-color: var(--green); color: var(--green); }
 
-    .cards {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 12px;
+    /* Copy tooltip */
+    .copy-tip {
+      position: fixed; background: var(--green); color: #000;
+      padding: 4px 10px; border-radius: 4px; font-size: 0.68rem;
+      font-weight: 600; pointer-events: none; z-index: 999;
+      opacity: 0; transition: opacity 0.2s;
     }
+    .copy-tip.show { opacity: 1; }
 
-    .card {
-      border: 1px solid var(--border);
-      background: rgba(7, 19, 7, 0.9);
-      padding: 12px;
+    /* Footer */
+    footer {
+      text-align: center; padding: 32px 0 16px;
+      border-top: 1px solid var(--border); margin-top: 32px;
     }
+    footer .sources { color: var(--muted); font-size: 0.68rem; margin-bottom: 8px; }
+    footer .sources a { color: var(--blue); text-decoration: none; }
+    footer .sources a:hover { text-decoration: underline; }
+    footer .disclaimer { color: #334155; font-size: 0.62rem; max-width: 600px; margin: 0 auto; }
 
-    .muted {
-      color: var(--muted);
+    .data-sources {
+      display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;
     }
-
-    @media (max-width: 760px) {
-      .form-row {
-        grid-template-columns: 1fr;
-      }
+    .source-tag {
+      font-size: 0.6rem; padding: 2px 8px; border-radius: 4px;
+      background: rgba(100,116,139,0.1); color: var(--muted);
+      border: 1px solid rgba(100,116,139,0.2);
     }
+    .analysis-time { font-size: 0.68rem; color: var(--muted); margin-top: 6px; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <pre class="ascii"> _______  _______  _        _______  _        _______  _______  _______
-(  ____ \(  ___  )( (    /|(  ____ \( \      (  ____ \(  ___  )(  ____ )
-| (    \/| (   ) ||  \  ( || (    \/| (      | (    \/| (   ) || (    )|
-| |      | |   | ||   \ | || (__    | |      | (__    | (___) || (____)|
-| |      | |   | || (\ \) ||  __)   | |      |  __)   |  ___  ||     __)
-| |      | |   | || | \   || (      | |      | (      | (   ) || (\ (
-| (____/\| (___) || )  \  || )      | (____/\| (____/\| )   ( || ) \ \__
-(_______/(_______)|/    )_)|/       (_______/(_______/|/     \||/   \__/</pre>
-    <div class="tagline">ON-CHAIN TOKEN RISK INTELLIGENCE <span class="cursor">_</span></div>
 
-    <div class="panel">
-      <div class="panel-title">INPUT</div>
-      <div class="form-row">
-        <select id="chain" class="select">
-          <option value="base">Base</option>
-          <option value="solana">Solana</option>
-        </select>
-        <input id="contract" class="input" placeholder="Contract or mint address">
-        <button id="analyze" class="button">[ Analyze ]</button>
+<header>
+  <div class="header-title">
+    <h1>Token Risk Scanner</h1>
+    <span class="badge">v2</span>
+  </div>
+  <p class="subtitle">Solana & Base token risk analysis</p>
+</header>
+
+<div class="container">
+  <!-- Input -->
+  <div class="input-card">
+    <div class="input-row">
+      <input id="addressInput" type="text" placeholder="Paste token address (Solana mint or Base 0x...)" autocomplete="off" spellcheck="false">
+      <div class="chain-toggle">
+        <button class="chain-btn" data-chain="solana" onclick="setChain('solana')">SOL</button>
+        <button class="chain-btn" data-chain="base" onclick="setChain('base')">BASE</button>
+      </div>
+      <button id="scanBtn" onclick="startScan()">SCAN</button>
+    </div>
+    <div class="chain-detect" id="chainDetect"></div>
+    <div class="examples">
+      <div class="example-chip" onclick="fillExample('So11111111111111111111111111111111111111112','solana')">
+        <span class="label">SOL:</span> Wrapped SOL
+      </div>
+      <div class="example-chip" onclick="fillExample('0x4f9fd6be4a90f2620860d680c0d4d5fb53d1a825','base')">
+        <span class="label">BASE:</span> AIXBT
+      </div>
+      <div class="example-chip" onclick="fillExample('FjFKqUCnPyiqVgf7gKPTDYKBw5CjCvEi2kXFoo1pump','solana')">
+        <span class="label">SOL:</span> pump.fun test
       </div>
     </div>
-
-    <div class="panel">
-      <div class="panel-title">LIVE LOG</div>
-      <div id="terminal" class="terminal">
-        <div class="log-line"><span class="ts">[ready]</span>Awaiting token address.</div>
-      </div>
-      <div class="progress">
-        <div id="progress-label" class="progress-label">PROGRESS 0%</div>
-        <div class="progress-bar">
-          <div id="progress-fill" class="progress-fill"></div>
-        </div>
-      </div>
-    </div>
-
-    <div id="results" class="results"></div>
   </div>
 
-  <script>
-    let pollTimer = null;
-    let seenLogs = 0;
+  <!-- Loading -->
+  <div class="loading-section" id="loadingSection">
+    <div class="progress-ring">
+      <svg viewBox="0 0 100 100">
+        <circle class="progress-bg" />
+        <circle class="progress-fg" id="progressCircle" />
+      </svg>
+      <div class="progress-text" id="progressText">0%</div>
+    </div>
+    <div class="loading-step"><span class="pulse-dot"></span><span id="loadingStep">Starting...</span></div>
+    <div class="loading-time" id="loadingTime">0.0s</div>
+  </div>
 
-    function escapeHtml(value) {
-      return String(value ?? "N/A")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
-    }
+  <!-- Results -->
+  <div class="results-section" id="resultsSection">
+    <!-- Summary -->
+    <div class="summary-header" id="summaryHeader"></div>
 
-    function appendLog(message) {
-      const terminal = document.getElementById("terminal");
-      const line = document.createElement("div");
-      line.className = "log-line";
-      const now = new Date().toLocaleTimeString("en-GB");
-      line.innerHTML = `<span class="ts">[${now}]</span>${escapeHtml(message)}`;
-      terminal.appendChild(line);
-      terminal.scrollTop = terminal.scrollHeight;
-    }
+    <!-- Category cards -->
+    <div class="categories-grid" id="categoriesGrid"></div>
 
-    function setProgress(value) {
-      const percent = Number(value || 0);
-      document.getElementById("progress-label").textContent = `PROGRESS ${percent}%`;
-      document.getElementById("progress-fill").style.width = `${percent}%`;
-    }
+    <!-- Flags -->
+    <div class="flags-section" id="flagsSection"></div>
 
-    function riskColor(level) {
-      return {
-        CRITICAL: "var(--critical)",
-        HIGH: "var(--high)",
-        MEDIUM: "var(--medium)",
-        LOW: "var(--low)",
-        OK: "var(--low)"
-      }[level] || "var(--accent)";
-    }
+    <!-- Detail panels -->
+    <div id="detailPanels"></div>
 
-    function renderStats(result) {
-      const age = result.token_age_days == null
-        ? "N/A"
-        : (result.token_age_days < 1
-          ? `${(result.token_age_days * 24).toFixed(1)}h`
-          : `${Number(result.token_age_days).toFixed(1)}d`);
+    <!-- Footer data -->
+    <div class="data-sources" id="dataSources"></div>
+    <div class="analysis-time" id="analysisTime"></div>
+  </div>
+</div>
 
-      const tokenLabel = result.name && result.symbol
-        ? `${result.name} (${result.symbol})`
-        : (result.name || result.symbol || "Unknown");
+<footer>
+  <div class="sources">
+    Data from
+    <a href="https://rugcheck.xyz" target="_blank">RugCheck</a>,
+    <a href="https://dexscreener.com" target="_blank">DexScreener</a>,
+    <a href="https://gopluslabs.io" target="_blank">GoPlus</a>,
+    <a href="https://helius.dev" target="_blank">Helius</a>
+  </div>
+  <div class="disclaimer">
+    This tool provides automated risk analysis only. It is NOT financial advice.
+    Always do your own research. A high score does not guarantee safety.
+  </div>
+</footer>
 
-      const stats = [
-        ["Chain", (result.chain || "").toUpperCase()],
-        ["Token", tokenLabel],
-        ["Age", age],
-        ["Buyers", result.unique_buyers],
-        ["Sellers", result.unique_sellers],
-        ["Top Holder %", result.top_holder_pct != null ? `${result.top_holder_pct}%` : "N/A"],
-        ["Clusters", result.cluster_count],
-        ["Suspicious Wallets", result.suspicious_wallet_count],
-      ];
+<div class="toast" id="toast"></div>
+<div class="copy-tip" id="copyTip">Copied!</div>
 
-      return stats.map(([label, value]) => `
-        <div class="stat">
-          <div class="stat-label">${escapeHtml(label)}</div>
-          <div class="stat-value">${escapeHtml(value)}</div>
-        </div>
-      `).join("");
-    }
+<script>
+let currentJobId = null;
+let pollTimer = null;
+let timeTimer = null;
+let startTime = 0;
+let selectedChain = null;
 
-    function renderFlags(flags) {
-      return (flags || []).map(flag => `
-        <div class="flag" style="color:${riskColor(flag.level)}">
-          [${escapeHtml(flag.level)}] ${escapeHtml(flag.msg)}
-        </div>
-      `).join("");
-    }
+const input = document.getElementById('addressInput');
+const scanBtn = document.getElementById('scanBtn');
 
-    function renderSuspicious(wallets) {
-      if (!wallets || !wallets.length) {
-        return '<div class="muted">No suspicious wallets detected in the sampled window.</div>';
+// Chain detection on input
+input.addEventListener('input', () => {
+  const v = input.value.trim();
+  const detect = document.getElementById('chainDetect');
+  if (v.startsWith('0x') && v.length >= 10) {
+    detect.innerHTML = 'Detected: <span>Base</span>';
+    if (!selectedChain) highlightChain('base');
+  } else if (v.length >= 20 && !v.startsWith('0x')) {
+    detect.innerHTML = 'Detected: <span>Solana</span>';
+    if (!selectedChain) highlightChain('solana');
+  } else {
+    detect.innerHTML = '';
+  }
+});
+
+input.addEventListener('keydown', e => { if (e.key === 'Enter') startScan(); });
+
+function setChain(c) {
+  selectedChain = (selectedChain === c) ? null : c;
+  document.querySelectorAll('.chain-btn').forEach(b => b.classList.remove('active'));
+  if (selectedChain) document.querySelector(`[data-chain="${c}"]`).classList.add('active');
+}
+
+function highlightChain(c) {
+  document.querySelectorAll('.chain-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`[data-chain="${c}"]`).classList.add('active');
+}
+
+function fillExample(addr, chain) {
+  input.value = addr;
+  selectedChain = chain;
+  highlightChain(chain);
+  document.getElementById('chainDetect').innerHTML = `Detected: <span>${chain === 'solana' ? 'Solana' : 'Base'}</span>`;
+}
+
+function startScan() {
+  const address = input.value.trim();
+  if (!address) return;
+
+  scanBtn.disabled = true;
+  document.getElementById('loadingSection').style.display = 'block';
+  document.getElementById('resultsSection').style.display = 'none';
+  startTime = Date.now();
+
+  const body = { address };
+  if (selectedChain) body.chain = selectedChain;
+
+  fetch('/analyze', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.error) { showToast(data.error); resetUI(); return; }
+    currentJobId = data.job_id;
+    pollStatus();
+    timeTimer = setInterval(updateTime, 100);
+  })
+  .catch(e => { showToast('Request failed: ' + e.message); resetUI(); });
+}
+
+function pollStatus() {
+  if (!currentJobId) return;
+  fetch(`/status/${currentJobId}`)
+    .then(r => r.json())
+    .then(data => {
+      if (data.error && !data.status) { showToast(data.error); resetUI(); return; }
+      updateProgress(data.progress || 0, data.current_step || '');
+      if (data.status === 'completed' && data.result) {
+        clearInterval(timeTimer);
+        renderResults(data.result);
+        resetUI();
+      } else if (data.status === 'error') {
+        clearInterval(timeTimer);
+        showToast(data.error || 'Analysis failed');
+        resetUI();
+      } else {
+        pollTimer = setTimeout(pollStatus, 1500);
       }
-      return `
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Wallet</th>
-              <th>Dump %</th>
-              <th>Tx</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${wallets.map(wallet => `
-              <tr>
-                <td>${escapeHtml(wallet.address)}</td>
-                <td>${escapeHtml(wallet.dump_pct)}%</td>
-                <td>${escapeHtml(wallet.tx)}</td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
-      `;
+    })
+    .catch(() => { pollTimer = setTimeout(pollStatus, 2000); });
+}
+
+function updateProgress(pct, step) {
+  const circle = document.getElementById('progressCircle');
+  const offset = 276.46 * (1 - pct / 100);
+  circle.style.strokeDashoffset = offset;
+  document.getElementById('progressText').textContent = pct + '%';
+  document.getElementById('loadingStep').textContent = step;
+}
+
+function updateTime() {
+  const sec = ((Date.now() - startTime) / 1000).toFixed(1);
+  document.getElementById('loadingTime').textContent = sec + 's';
+}
+
+function resetUI() {
+  scanBtn.disabled = false;
+  document.getElementById('loadingSection').style.display = 'none';
+  if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+}
+
+function showToast(msg, type = 'error') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast ' + type;
+  setTimeout(() => t.classList.add('show'), 10);
+  setTimeout(() => t.classList.remove('show'), 4000);
+}
+
+// ── Render results ──────────────────────────────────────────────────────
+function renderResults(r) {
+  document.getElementById('resultsSection').style.display = 'block';
+  renderSummary(r);
+  renderCategories(r.risk);
+  renderFlags(r.risk);
+  renderDetailPanels(r);
+  renderMeta(r);
+}
+
+function renderSummary(r) {
+  const risk = r.risk || {};
+  const token = r.token || {};
+  const market = r.market || {};
+  const score = risk.total_score || 0;
+  const level = risk.risk_level || 'CRITICAL';
+  const color = levelColor(level);
+
+  const offset = 301.59 * (1 - score / 100);
+
+  let priceHtml = '';
+  if (market.price_usd) {
+    const p = market.price_usd;
+    const pStr = p < 0.01 ? p.toFixed(8) : p.toFixed(2);
+    const ch = market.price_change_24h_pct || 0;
+    const chClass = ch >= 0 ? 'stat-positive' : 'stat-negative';
+    const chSign = ch >= 0 ? '+' : '';
+    priceHtml = `
+      <div class="market-stats">
+        <span class="stat-label">Price</span><span class="stat-value">$${pStr}</span>
+        <span class="stat-label">24h</span><span class="stat-value ${chClass}">${chSign}${ch.toFixed(1)}%</span>
+        <span class="stat-label">MCap</span><span class="stat-value">${fmtUsd(market.market_cap)}</span>
+        <span class="stat-label">Vol 24h</span><span class="stat-value">${fmtUsd(market.volume_24h_usd)}</span>
+        <span class="stat-label">Liquidity</span><span class="stat-value">${fmtUsd(market.liquidity_usd)}</span>
+        <span class="stat-label">DEX</span><span class="stat-value">${market.dex_name || '—'}</span>
+      </div>`;
+  }
+
+  const chainBadge = token.chain === 'solana'
+    ? '<span class="chain-badge solana">SOLANA</span>'
+    : '<span class="chain-badge base">BASE</span>';
+
+  document.getElementById('summaryHeader').innerHTML = `
+    <div class="score-gauge">
+      <svg viewBox="0 0 110 110">
+        <circle class="gauge-bg"/>
+        <circle class="gauge-fg" style="stroke:${color};stroke-dashoffset:${offset}"/>
+      </svg>
+      <div class="score-value">
+        <div class="score-number" style="color:${color}">${score}</div>
+        <div class="score-label" style="color:${color}">${level}</div>
+      </div>
+    </div>
+    <div class="token-info">
+      <h2>${esc(token.name || 'Unknown')} (${esc(token.symbol || '???')}) ${chainBadge}</h2>
+      <div class="token-address" onclick="copyAddr('${token.address}')" title="Click to copy">${shortAddr(token.address)}</div>
+    </div>
+    ${priceHtml}`;
+}
+
+function renderCategories(risk) {
+  const cats = risk.categories || {};
+  const order = ['liquidity','holders','security','trading','deployer','social'];
+  const names = { liquidity:'Liquidity & Market', holders:'Holder Distribution', security:'Contract Security', trading:'Trading Patterns', deployer:'Deployer Reputation', social:'Social & Dev' };
+
+  let html = '';
+  for (const key of order) {
+    const cat = cats[key];
+    if (!cat) continue;
+    const pct = cat.max > 0 ? (cat.score / cat.max * 100) : 0;
+    const color = pct > 75 ? 'var(--green)' : pct > 50 ? 'var(--yellow)' : pct > 25 ? 'var(--orange)' : 'var(--red)';
+
+    let checksHtml = '';
+    for (const c of (cat.checks || [])) {
+      const icon = c.score === c.max ? '<span style="color:var(--green)">&#10003;</span>'
+                 : c.score === 0 ? '<span style="color:var(--red)">&#9679;</span>'
+                 : '<span style="color:var(--yellow)">&#9888;</span>';
+      checksHtml += `<div class="check-item">
+        <span class="check-icon">${icon}</span>
+        <span class="check-name">${esc(c.name)}</span>
+        <span class="check-detail">${esc(c.detail)} <span style="color:var(--muted)">${c.score}/${c.max}</span></span>
+      </div>`;
     }
 
-    function renderSocial(result) {
-      const github = result.github || {};
-      const twitter = result.twitter || {};
-      const githubHtml = github.found
-        ? `
-          <div>Repo: ${escapeHtml(github.repo_name)}</div>
-          <div>Stars: ${escapeHtml(github.stars)}</div>
-          <div>Last commit: ${escapeHtml(github.days_since_commit)} days</div>
-          <div>Contributors: ${escapeHtml(github.contributors)}</div>
-          <div>Commits/year: ${escapeHtml(github.commits_last_year)}</div>
-        `
-        : `<div class="muted">${escapeHtml(github.note || "No repository found")}</div>`;
+    html += `<div class="cat-card">
+      <div class="cat-header">
+        <span class="cat-name">${names[key] || key}</span>
+        <span class="cat-score" style="color:${color}">${cat.score}/${cat.max}</span>
+      </div>
+      <div class="cat-bar"><div class="cat-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+      ${checksHtml}
+    </div>`;
+  }
+  document.getElementById('categoriesGrid').innerHTML = html;
+}
 
-      const twitterHtml = twitter.found
-        ? `
-          <div>Query: ${escapeHtml(twitter.query)}</div>
-          <div>Tweets: ${escapeHtml(twitter.tweet_count)}</div>
-          <div>Accounts: ${escapeHtml(twitter.unique_accounts)}</div>
-          <div style="margin-top:10px">${(twitter.tweets || []).map(tweet => `<div class="flag">${escapeHtml(tweet)}</div>`).join("")}</div>
-        `
-        : `<div class="muted">No Nitter results found.</div>`;
+function renderFlags(risk) {
+  const reds = risk.red_flags || [];
+  const greens = risk.green_flags || [];
 
-      return `
-        <div class="cards">
-          <div class="card">
-            <div class="section-title">GITHUB</div>
-            ${githubHtml}
-          </div>
-          <div class="card">
-            <div class="section-title">TWITTER / NITTER</div>
-            ${twitterHtml}
-          </div>
-        </div>
-      `;
-    }
+  let html = '';
+  if (reds.length) {
+    html += `<div class="flags-card">
+      <div class="flags-title" style="color:var(--red)">Red Flags</div>
+      ${reds.map(f => `<div class="flag-item"><span class="flag-icon" style="color:var(--red)">&#9679;</span>${esc(f)}</div>`).join('')}
+    </div>`;
+  }
+  if (greens.length) {
+    html += `<div class="flags-card">
+      <div class="flags-title" style="color:var(--green)">Green Flags</div>
+      ${greens.map(f => `<div class="flag-item"><span class="flag-icon" style="color:var(--green)">&#10003;</span>${esc(f)}</div>`).join('')}
+    </div>`;
+  }
+  document.getElementById('flagsSection').innerHTML = html;
+}
 
-    function renderResult(result) {
-      const color = result.risk_color || "var(--low)";
-      const html = `
-        <div class="panel">
-          <div class="hero" style="color:${color}">
-            <div class="score">${escapeHtml(result.risk_score)}</div>
-            <div class="badge">${escapeHtml(result.risk_level)} RISK</div>
-          </div>
-        </div>
+function renderDetailPanels(r) {
+  let html = '';
 
-        <div class="panel">
-          <div class="section-title">FLAGS</div>
-          ${renderFlags(result.risk_flags)}
-        </div>
+  // Top holders
+  const holders = (r.onchain || {}).top_holders || [];
+  if (holders.length) {
+    let rows = holders.map((h, i) => `<tr>
+      <td>${i+1}</td>
+      <td class="addr" onclick="copyAddr('${h.address}')">${shortAddr(h.address)}</td>
+      <td>${h.pct.toFixed(2)}%</td>
+      <td>${h.label || h.tag || (h.is_locked ? 'Locked' : '—')}</td>
+    </tr>`).join('');
+    html += panel('Top Holders', `<table class="data-table">
+      <tr><th>#</th><th>Address</th><th>%</th><th>Label</th></tr>${rows}</table>`);
+  }
 
-        <div class="panel">
-          <div class="section-title">METRICS</div>
-          <div class="grid">${renderStats(result)}</div>
-        </div>
+  // Security checks (for Solana: RugCheck risks)
+  const onchain = r.onchain || {};
+  if (onchain.rugcheck_risks && onchain.rugcheck_risks.length) {
+    let rows = onchain.rugcheck_risks.map(r => {
+      const color = r.level === 'danger' ? 'var(--red)' : r.level === 'warn' ? 'var(--yellow)' : 'var(--muted)';
+      return `<tr><td style="color:${color}">${esc(r.level)}</td><td>${esc(r.description)}</td></tr>`;
+    }).join('');
+    html += panel('Security Checks (RugCheck)', `<table class="data-table">
+      <tr><th>Level</th><th>Description</th></tr>${rows}</table>`);
+  }
 
-        <div class="panel">
-          <div class="section-title">SUSPICIOUS WALLETS</div>
-          ${renderSuspicious(result.suspicious_wallets)}
-        </div>
+  // Deployer
+  if (onchain.deployer_address) {
+    let depHtml = `<table class="data-table">
+      <tr><td>Address</td><td class="addr" onclick="copyAddr('${onchain.deployer_address}')">${shortAddr(onchain.deployer_address)}</td></tr>
+      <tr><td>Funded by</td><td>${esc(onchain.deployer_funded_by || onchain.deployer_funded_by_type || '—')}</td></tr>
+      <tr><td>Tokens deployed</td><td>${onchain.deployer_token_count || onchain.deployer_contract_count || 0}</td></tr>
+      <tr><td>Serial deployer</td><td>${onchain.deployer_is_serial ? '<span style="color:var(--red)">YES</span>' : 'No'}</td></tr>
+    </table>`;
+    html += panel('Deployer', depHtml);
+  }
 
-        <div class="panel">
-          <div class="section-title">SOCIAL SIGNALS</div>
-          ${renderSocial(result)}
-        </div>
-      `;
-      document.getElementById("results").innerHTML = html;
-    }
+  // Market data
+  if (r.market) {
+    const m = r.market;
+    let mRows = Object.entries(m).filter(([k]) => !k.startsWith('_') && !k.startsWith('is_')).map(([k, v]) => {
+      let val = typeof v === 'number' ? (v > 1000 ? fmtNum(v) : v.toString()) : (v || '—');
+      return `<tr><td>${k}</td><td>${esc(String(val))}</td></tr>`;
+    }).join('');
+    html += panel('Market Data', `<table class="data-table">${mRows}</table>`);
+  }
 
-    async function analyze() {
-      const contract = document.getElementById("contract").value.trim();
-      const chain = document.getElementById("chain").value;
-      const button = document.getElementById("analyze");
+  // Raw JSON
+  html += panel('Raw JSON', `<div class="raw-json">${esc(JSON.stringify(r, null, 2))}</div>`);
 
-      if (!contract) {
-        appendLog("Enter a contract or mint address first.");
-        return;
-      }
+  document.getElementById('detailPanels').innerHTML = html;
 
-      if (pollTimer) {
-        clearInterval(pollTimer);
-        pollTimer = null;
-      }
-
-      seenLogs = 0;
-      document.getElementById("terminal").innerHTML = "";
-      document.getElementById("results").innerHTML = "";
-      setProgress(0);
-      button.disabled = true;
-      appendLog(`Submitting ${chain.toUpperCase()} token for analysis`);
-
-      let response;
-      try {
-        response = await fetch("/analyze", {
-          method: "POST",
-          headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({ contract, chain })
-        });
-      } catch (error) {
-        appendLog(`Network error: ${error.message}`);
-        button.disabled = false;
-        return;
-      }
-
-      const payload = await response.json();
-      if (!response.ok) {
-        appendLog(`Request failed: ${payload.error || "unknown error"}`);
-        button.disabled = false;
-        return;
-      }
-
-      const jobId = payload.job_id;
-      pollTimer = setInterval(async () => {
-        try {
-          const statusResponse = await fetch(`/status/${jobId}`);
-          const statusPayload = await statusResponse.json();
-          if (!statusResponse.ok) {
-            appendLog(statusPayload.error || "Status fetch failed");
-            clearInterval(pollTimer);
-            pollTimer = null;
-            button.disabled = false;
-            return;
-          }
-
-          const logs = statusPayload.log || [];
-          for (let i = seenLogs; i < logs.length; i += 1) {
-            appendLog(logs[i].msg);
-          }
-          seenLogs = logs.length;
-          setProgress(statusPayload.progress || 0);
-
-          if (statusPayload.status === "complete" && statusPayload.result) {
-            clearInterval(pollTimer);
-            pollTimer = null;
-            button.disabled = false;
-            renderResult(statusPayload.result);
-          } else if (statusPayload.status === "error") {
-            clearInterval(pollTimer);
-            pollTimer = null;
-            button.disabled = false;
-            appendLog(`Analysis failed: ${statusPayload.error || "unknown error"}`);
-          }
-        } catch (error) {
-          appendLog(`Polling error: ${error.message}`);
-        }
-      }, 2000);
-    }
-
-    document.getElementById("analyze").addEventListener("click", analyze);
-    document.getElementById("contract").addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        analyze();
-      }
+  // Panel toggle handlers
+  document.querySelectorAll('.panel-toggle').forEach(el => {
+    el.addEventListener('click', () => {
+      el.classList.toggle('open');
+      el.nextElementSibling.classList.toggle('open');
     });
-  </script>
+  });
+}
+
+function renderMeta(r) {
+  const sources = r.data_sources || [];
+  document.getElementById('dataSources').innerHTML = sources.map(s =>
+    `<span class="source-tag">${esc(s)}</span>`).join('');
+  document.getElementById('analysisTime').textContent =
+    `Analysis completed in ${r.analysis_time_sec || 0}s`;
+}
+
+function panel(title, content) {
+  return `<div class="detail-panel">
+    <div class="panel-toggle">${title}<span class="panel-arrow">&#9660;</span></div>
+    <div class="panel-content"><div class="panel-inner">${content}</div></div>
+  </div>`;
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────────
+function levelColor(level) {
+  return { LOW: 'var(--green)', MEDIUM: 'var(--yellow)', HIGH: 'var(--orange)', CRITICAL: 'var(--crit)' }[level] || 'var(--muted)';
+}
+
+function shortAddr(a) {
+  if (!a) return '—';
+  return a.length > 14 ? a.slice(0, 6) + '...' + a.slice(-4) : a;
+}
+
+function fmtUsd(v) {
+  if (!v) return '—';
+  if (v >= 1e9) return '$' + (v/1e9).toFixed(2) + 'B';
+  if (v >= 1e6) return '$' + (v/1e6).toFixed(2) + 'M';
+  if (v >= 1e3) return '$' + (v/1e3).toFixed(1) + 'K';
+  return '$' + v.toFixed(2);
+}
+
+function fmtNum(v) {
+  if (v >= 1e9) return (v/1e9).toFixed(2) + 'B';
+  if (v >= 1e6) return (v/1e6).toFixed(2) + 'M';
+  if (v >= 1e3) return (v/1e3).toFixed(1) + 'K';
+  return v.toFixed(2);
+}
+
+function esc(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function copyAddr(addr) {
+  navigator.clipboard.writeText(addr).then(() => {
+    const tip = document.getElementById('copyTip');
+    tip.classList.add('show');
+    setTimeout(() => tip.classList.remove('show'), 1200);
+  });
+}
+</script>
 </body>
 </html>
